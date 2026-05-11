@@ -1,0 +1,548 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Panel</title>
+
+    <link rel="stylesheet" href="index.css">
+</head>
+
+<body>
+
+<!-- NAVBAR -->
+
+<nav class="navbar">
+
+    <h1 class="logo">
+        Admin Dashboard
+    </h1>
+
+        <button class="nav-logout-btn" onclick="logout()">
+            Logout
+    </button>
+
+</nav>
+<div class="container">
+    <!-- FEATURE STATS -->
+<div class="card">
+
+    <h2>Feature Stats</h2>
+
+    <div class="stats-box">
+
+        <div class="stat-item">
+            <h3 id="totalFeatures">0</h3>
+            <p>Total Features</p>
+        </div>
+
+        <div class="stat-item">
+            <h3 id="enabledFeatures">0</h3>
+            <p>Enabled</p>
+        </div>
+
+        <div class="stat-item">
+            <h3 id="disabledFeatures">0</h3>
+            <p>Disabled</p>
+        </div>
+
+    </div>
+
+</div>
+
+    <!-- SIGNUP -->
+    <div class="card">
+
+        <h2>Signup</h2>
+
+        <div class="input-box">
+            <input type="text" id="name" placeholder="Enter Name">
+        </div>
+
+        <div class="input-box">
+            <input type="email" id="email" placeholder="Enter Email">
+        </div>
+
+        <div class="input-box">
+            <input type="password" id="password" placeholder="Enter Password">
+        </div>
+
+        <div class="input-box">
+            <input type="text" id="organizationId" placeholder="Organization ID">
+        </div>
+
+        <button onclick="signup()">Signup</button>
+
+    </div>
+
+    <!-- LOGIN -->
+    <div class="card">
+
+        <h2>Login</h2>
+
+        <div class="input-box">
+            <input type="email" id="loginEmail" placeholder="Enter Email">
+        </div>
+
+        <div class="input-box">
+            <input type="password" id="loginPassword" placeholder="Enter Password">
+        </div>
+
+        <button onclick="login()">Login</button>
+
+    </div>
+
+    <!-- FEATURE -->
+    <div class="card">
+
+        <h2>Create Feature</h2>
+
+        <div class="input-box">
+            <input type="text" id="featureKey" placeholder="Feature Key">
+        </div>
+
+        <div class="toggle-box">
+            <button type="button" id="enableBtn" class="toggle active" onclick="setEnabled(true)">
+                Enabled
+            </button>
+
+            <button type="button" id="disableBtn" class="toggle" onclick="setEnabled(false)">
+                Disabled
+            </button>
+        </div>
+
+        <button onclick="createFeature()">Create Feature</button>
+
+    </div>
+<!-- FEATURE LIST -->
+<div class="card">
+
+    <h2>Feature List</h2>
+
+    <div class="input-box">
+        <input
+            type="text"
+            id="searchFeature"
+            placeholder="Search Feature"
+            onkeyup="searchFeature()"
+        >
+    </div>
+
+    <button onclick="loadFeatures()">
+        Load Features
+    </button>
+
+    <div id="featureList" class="feature-list"></div>
+
+</div>
+
+</div>
+
+<script>
+
+let orgId =
+    localStorage.getItem("organizationId") || '';
+
+let token =
+    localStorage.getItem("token") || '';
+let isEnabled = true;
+let allFeatures = [];
+
+// ================= SIGNUP =================
+async function signup() {
+
+    const response = await fetch('http://localhost:5000/api/admin/signup', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+            name: document.getElementById('name').value,
+            email: document.getElementById('email').value,
+            password: document.getElementById('password').value,
+            organizationId: document.getElementById('organizationId').value
+        })
+    });
+
+    const data = await response.json();
+
+    alert(data.message || "Signup Done");
+}
+
+
+// ================= LOGIN =================
+async function login() {
+
+    const response = await fetch('http://localhost:5000/api/admin/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+            email: document.getElementById('loginEmail').value,
+            password: document.getElementById('loginPassword').value
+        })
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+        alert(data.message || "Login Failed");
+        return;
+    }
+
+    orgId = data.organizationId;
+    token = data.token;
+    localStorage.setItem("token", data.token);
+
+localStorage.setItem(
+    "organizationId",
+    data.organizationId
+);
+    alert("Login Success ✔");
+}
+
+
+// ================= CREATE FEATURE =================
+async function createFeature() {
+
+    if (!orgId) {
+        alert("Please login first ❌");
+        return;
+    }
+
+    const response = await fetch('http://localhost:5000/api/features/create', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify({
+            featureKey: document.getElementById('featureKey').value,
+            enabled: isEnabled,
+            organizationId: orgId
+        })
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+        alert(data.message || "Error ❌");
+        return;
+    }
+
+    alert("Feature Created ✔");
+
+    document.getElementById('featureKey').value = '';
+    setEnabled(true);
+}
+
+
+// ================= TOGGLE =================
+function setEnabled(value) {
+
+    isEnabled = value;
+
+    enableBtn.classList.remove('active');
+    disableBtn.classList.remove('active');
+
+    if (value) enableBtn.classList.add('active');
+    else disableBtn.classList.add('active');
+}
+// ================= LOAD FEATURES =================
+async function loadFeatures() {
+
+    try {
+
+        if (!orgId) {
+            alert("Please login first ❌");
+            return;
+        }
+
+        const response = await fetch(
+            `http://localhost:5000/api/features/${orgId}`,
+            {
+                method: 'GET',
+                headers: {
+                    'Authorization': `Bearer ${token}`
+                }
+            }
+        );
+
+        const data = await response.json();
+        allFeatures = data;
+        updateStats(data);
+       renderFilteredFeatures(data);
+
+    } catch (err) {
+
+        console.log(err);
+        alert("Server Error");
+    }
+}
+
+
+// ================= DELETE FEATURE =================
+async function deleteFeature(id) {
+
+    try {
+
+        const response = await fetch(
+            `http://localhost:5000/api/features/${id}`,
+            {
+                method: 'DELETE',
+                headers: {
+                    'Authorization': `Bearer ${token}`
+                }
+            }
+        );
+
+        const data = await response.json();
+
+        alert(data.message);
+
+        loadFeatures();
+
+    } catch (err) {
+
+        console.log(err);
+        alert("Server Error");
+    }
+}
+// ================= TOGGLE FEATURE =================
+async function toggleFeature(id, status) {
+
+    try {
+
+        const response = await fetch(
+            `http://localhost:5000/api/features/${id}`,
+            {
+                method: 'PUT',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${token}`
+                },
+                body: JSON.stringify({
+                    enabled: status
+                })
+            }
+        );
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            alert(data.message || "Update Failed ❌");
+            return;
+        }
+
+        alert("Feature Updated ✔");
+
+        loadFeatures();
+
+    } catch (err) {
+
+        console.log(err);
+        alert("Server Error ❌");
+    }
+}
+// ================= SEARCH FEATURE =================
+
+function searchFeature() {
+
+    const value = document
+        .getElementById('searchFeature')
+        .value
+        .toLowerCase();
+
+    const filtered = allFeatures.filter(feature =>
+
+        feature.featureKey
+            .toLowerCase()
+            .includes(value)
+
+    );
+
+    renderFilteredFeatures(filtered);
+    updateStats(data);
+}
+// ================= UPDATE STATS =================
+
+function updateStats(data) {
+
+    const total = data.length;
+
+    const enabled = data.filter(
+        feature => feature.enabled
+    ).length;
+
+    const disabled = data.filter(
+        feature => !feature.enabled
+    ).length;
+
+    document.getElementById(
+        'totalFeatures'
+    ).innerText = total;
+
+    document.getElementById(
+        'enabledFeatures'
+    ).innerText = enabled;
+
+    document.getElementById(
+        'disabledFeatures'
+    ).innerText = disabled;
+}
+// ================= RENDER FILTERED FEATURES =================
+
+function renderFilteredFeatures(data) {
+
+    const list = document.getElementById("featureList");
+
+    list.innerHTML = "";
+
+    if (data.length === 0) {
+
+        list.innerHTML = `
+            <p style="color:white; margin-top:10px;">
+                No Features Found
+            </p>
+        `;
+
+        return;
+    }
+
+    data.forEach(feature => {
+
+        const div = document.createElement("div");
+
+        div.style.background = "#334155";
+        div.style.padding = "12px";
+        div.style.marginTop = "12px";
+        div.style.borderRadius = "12px";
+        div.style.color = "white";
+
+        div.innerHTML = `
+
+<div class="feature-top">
+
+    <h3>${feature.featureKey}</h3>
+
+    <span class="${
+        feature.enabled
+        ? 'status-enabled'
+        : 'status-disabled'
+    }">
+
+        ${
+            feature.enabled
+            ? 'Enabled'
+            : 'Disabled'
+        }
+
+    </span>
+
+</div>
+
+<div class="feature-actions">
+
+    <button class="edit-btn"
+        onclick="editFeature(
+            '${feature._id}',
+            '${feature.featureKey}'
+        )"
+    >
+        ✏️ Edit
+    </button>
+
+    <button
+        onclick="toggleFeature(
+            '${feature._id}',
+            ${!feature.enabled}
+        )"
+    >
+        ${
+            feature.enabled
+            ? 'Disable'
+            : 'Enable'
+        }
+    </button>
+
+    <button
+        class="delete-btn"
+        onclick="deleteFeature('${feature._id}')"
+    >
+        🗑 Delete
+    </button>
+
+</div>
+`;
+        list.appendChild(div);
+    });
+}
+// ================= EDIT FEATURE =================
+
+async function editFeature(id, oldName) {
+
+    try {
+
+        const newName = prompt(
+            "Enter New Feature Name",
+            oldName
+        );
+
+        if (!newName) {
+            return;
+        }
+
+        const response = await fetch(
+            `http://localhost:5000/api/features/${id}`,
+            {
+                method: 'PUT',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${token}`
+                },
+                body: JSON.stringify({
+                    featureKey: newName
+                })
+            }
+        );
+
+        const data = await response.json();
+
+        if (!response.ok) {
+
+            alert(data.message || "Update Failed ❌");
+
+            return;
+        }
+
+        alert("Feature Name Updated ✔");
+
+        loadFeatures();
+
+    } catch (err) {
+
+        console.log(err);
+
+        alert("Server Error ❌");
+    }
+}
+// ================= LOGOUT =================
+
+function logout() {
+
+    localStorage.removeItem("token");
+
+    localStorage.removeItem(
+        "organizationId"
+    );
+
+    token = '';
+    orgId = '';
+
+    alert("Logged Out ✔");
+
+    location.reload();
+}
+
+</script>
+
+</body>
+</html>

@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>User Panel</title>
+
+    <link rel="stylesheet" href="index.css">
+</head>
+
+<body>
+
+<h1 class="title">User Feature Panel</h1>
+
+<div class="container">
+
+    <div class="card">
+
+        <h2>Check Feature</h2>
+
+        <div class="input-box">
+            <input type="text" id="featureKey" placeholder="Feature Key">
+        </div>
+
+        <div class="input-box">
+            <input type="text" id="organizationId" placeholder="Organization ID">
+        </div>
+
+        <button onclick="checkFeature()">Check Feature</button>
+
+        <h3 id="result"></h3>
+
+    </div>
+
+</div>
+
+<script>
+
+async function checkFeature() {
+
+    try {
+        const response = await fetch('http://localhost:5000/api/check-feature', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+                featureKey: document.getElementById('featureKey').value,
+                organizationId: document.getElementById('organizationId').value
+            })
+        });
+
+        const data = await response.json();
+
+        const resultBox = document.getElementById('result');
+
+        if (!response.ok) {
+            resultBox.innerText = data.message || "Error occurred";
+            resultBox.style.color = "red";
+            return;
+        }
+
+        if (data.enabled) {
+            resultBox.innerText = "Feature is ENABLED ✅";
+            resultBox.style.color = "green";
+        } else {
+            resultBox.innerText = "Feature is DISABLED ❌";
+            resultBox.style.color = "red";
+        }
+
+    } catch (err) {
+        document.getElementById('result').innerText = "Server Error";
+    }
+}
+
+</script>
+
+</body>
+</html>
