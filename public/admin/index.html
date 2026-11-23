@@ -191,6 +191,7 @@ async function login() {
     orgId = data.organizationId;
     token = data.token;
     localStorage.setItem("token", data.token);
+    console.log("Organization ID:", orgId);
 
 localStorage.setItem(
     "organizationId",
